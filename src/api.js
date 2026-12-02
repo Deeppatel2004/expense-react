@@ -147,3 +147,23 @@ export function createBudget(token, body) {
     body: JSON.stringify(body),
   });
 }
+
+// 11. Update a budget
+export function updateBudget(token, id, body) {
+  return request(`/budgets/${id}`, {
+    method: "PATCH",
+    headers: {
+      ...authHeaders(token),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+// 12. Delete a budget
+export function deleteBudget(token, id) {
+  return request(`/budgets/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+}

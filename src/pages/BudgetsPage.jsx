@@ -1,6 +1,11 @@
 
 import { useEffect, useState } from "react";
-import { getBudgets, createBudget } from "../api";
+import {
+  getBudgets,
+  createBudget,
+  updateBudget,
+  deleteBudget,
+} from "../api";
 import { formatMoney } from "../helpers";
 import { CATEGORIES } from "../constants";
 
@@ -12,6 +17,7 @@ function getCurrentMonth() {
 
 export default function BudgetsPage({ token, onAuthError }) {
   const month = getCurrentMonth();
+
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,6 +26,7 @@ export default function BudgetsPage({ token, onAuthError }) {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [budgetMonth, setBudgetMonth] = useState(month);
   const [limit, setLimit] = useState("");
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
     async function loadBudgets() {
@@ -44,6 +51,44 @@ export default function BudgetsPage({ token, onAuthError }) {
     if (token) loadBudgets();
   }, [token, month, onAuthError]);
 
+  function resetForm() {
+    setCategory(CATEGORIES[0]);
+    setBudgetMonth(month);
+    setLimit("");
+    setEditingId(null);
+  }
+
+  function handleEdit(budget) {
+    setEditingId(budget.id);
+    setCategory(budget.category);
+    setBudgetMonth(budget.month);
+    setLimit(String(budget.limit));
+    setError("");
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }
+  async function handleDelete(id) {
+  try {
+    setError("");
+
+    await deleteBudget(token, id);
+
+    setBudgets((current) =>
+      current.filter((b) => b.id !== id)
+    );
+  } catch (err) {
+    if (err.status === 401) {
+      onAuthError();
+      return;
+    }
+
+    setError(err.apiMessage || "Unable to delete budget.");
+  }
+}
+
   async function handleSubmit(e) {
     e.preventDefault();
 
@@ -51,24 +96,47 @@ export default function BudgetsPage({ token, onAuthError }) {
       setSubmitting(true);
       setError("");
 
-      const data = await createBudget(token, {
+      const body = {
         category,
         month: budgetMonth,
         limit: Number(limit),
-      });
+      };
 
-      if (budgetMonth === month) {
-        setBudgets((current) => [...current, data.budget]);
+      if (editingId !== null) {
+        const data = await updateBudget(token, editingId, body);
+
+        setBudgets((current) => {
+          if (budgetMonth !== month) {
+            return current.filter((b) => b.id !== editingId);
+          }
+
+          return current.map((b) =>
+            b.id === editingId ? data.budget : b
+          );
+        });
+
+        resetForm();
+      } else {
+        const data = await createBudget(token, body);
+
+        if (budgetMonth === month) {
+          setBudgets((current) => [...current, data.budget]);
+        }
+
+        setLimit("");
       }
-
-      setLimit("");
     } catch (err) {
       if (err.status === 401) {
         onAuthError();
         return;
       }
 
-      setError(err.apiMessage || "Unable to create budget.");
+      setError(
+        err.apiMessage ||
+          (editingId !== null
+            ? "Unable to update budget."
+            : "Unable to create budget.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -88,8 +156,13 @@ export default function BudgetsPage({ token, onAuthError }) {
         onSubmit={handleSubmit}
         className="mb-8 grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-3"
       >
+        <h2 className="text-xl font-bold text-slate-800 sm:col-span-3">
+          {editingId !== null ? "Edit Budget" : "Add New Budget"}
+        </h2>
+
         <div>
           <label className="mb-2 block font-semibold">Category</label>
+
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
@@ -105,6 +178,7 @@ export default function BudgetsPage({ token, onAuthError }) {
 
         <div>
           <label className="mb-2 block font-semibold">Month</label>
+
           <input
             type="month"
             value={budgetMonth}
@@ -115,7 +189,10 @@ export default function BudgetsPage({ token, onAuthError }) {
         </div>
 
         <div>
-          <label className="mb-2 block font-semibold">Budget limit (₹)</label>
+          <label className="mb-2 block font-semibold">
+            Budget limit (₹)
+          </label>
+
           <input
             type="number"
             min="0.01"
@@ -133,19 +210,39 @@ export default function BudgetsPage({ token, onAuthError }) {
           disabled={submitting}
           className="rounded-lg bg-violet-600 px-5 py-3 font-bold text-white hover:bg-violet-700 disabled:opacity-50 sm:col-span-3"
         >
-          {submitting ? "Adding..." : "Add Budget"}
+          {submitting
+            ? editingId !== null
+              ? "Updating..."
+              : "Adding..."
+            : editingId !== null
+              ? "Update Budget"
+              : "Add Budget"}
         </button>
+
+        {editingId !== null && (
+          <button
+            type="button"
+            onClick={resetForm}
+            disabled={submitting}
+            className="rounded-lg border border-slate-300 px-5 py-3 font-bold text-slate-700 hover:bg-slate-50 sm:col-span-3"
+          >
+            Cancel Editing
+          </button>
+        )}
       </form>
 
       {error && (
-        <p role="alert" className="mb-5 rounded-lg bg-red-50 p-3 text-red-700">
+        <p
+          role="alert"
+          className="mb-5 rounded-lg bg-red-50 p-3 text-red-700"
+        >
           {error}
         </p>
       )}
 
-{loading ? (
-  <p className="text-slate-500">Loading budgets...</p>
-) : error ? null : budgets.length === 0 ? (
+      {loading ? (
+        <p className="text-slate-500">Loading budgets...</p>
+      ) : error ? null : budgets.length === 0 ? (
         <p className="rounded-xl bg-slate-50 p-6 text-center text-slate-500">
           No budgets created for {month} yet.
         </p>
@@ -175,6 +272,7 @@ export default function BudgetsPage({ token, onAuthError }) {
                   <h2 className="text-xl font-bold text-slate-800">
                     {budget.category}
                   </h2>
+
                   <span className="font-bold">
                     {budget.status === "over"
                       ? "Over budget"
@@ -185,10 +283,21 @@ export default function BudgetsPage({ token, onAuthError }) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-sm">
-                  <p>Limit: <strong>{formatMoney(budget.limit)}</strong></p>
-                  <p>Spent: <strong>{formatMoney(budget.spent)}</strong></p>
-                  <p>Left: <strong>{formatMoney(budget.left)}</strong></p>
-                  <p>Used: <strong>{budget.percent}%</strong></p>
+                  <p>
+                    Limit: <strong>{formatMoney(budget.limit)}</strong>
+                  </p>
+
+                  <p>
+                    Spent: <strong>{formatMoney(budget.spent)}</strong>
+                  </p>
+
+                  <p>
+                    Left: <strong>{formatMoney(budget.left)}</strong>
+                  </p>
+
+                  <p>
+                    Used: <strong>{budget.percent}%</strong>
+                  </p>
                 </div>
 
                 <div
@@ -206,6 +315,24 @@ export default function BudgetsPage({ token, onAuthError }) {
                     }}
                   />
                 </div>
+
+<div className="mt-5 flex gap-3">
+  <button
+    type="button"
+    onClick={() => handleEdit(budget)}
+    className="flex-1 rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-700"
+  >
+    Edit Budget
+  </button>
+
+  <button
+    type="button"
+    onClick={() => handleDelete(budget.id)}
+    className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"
+  >
+    Delete Budget
+  </button>
+</div>
               </article>
             );
           })}
