@@ -15,8 +15,56 @@ function getCurrentMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function shiftMonth(month, step) {
+  if (
+    typeof month !== "string" ||
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+    !Number.isInteger(step)
+  ) {
+    return "";
+  }
+
+  const [year, monthNumber] = month.split("-").map(Number);
+
+  const totalMonths = year * 12 + monthNumber - 1 + step;
+
+  const newYear = Math.floor(totalMonths / 12);
+  const newMonth = (totalMonths % 12) + 1;
+
+  return `${newYear}-${String(newMonth).padStart(2, "0")}`;
+}
+
+function formatMonth(month) {
+  return new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function validateBudgetForm(values, categories) {
+  const errors = {};
+
+  if (!categories.includes(values.category)) {
+    errors.category = "Choose a category";
+  }
+
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(values.month || "")) {
+    errors.month = "Use the format YYYY-MM";
+  }
+
+  if (values.limit === "" || values.limit === undefined) {
+    errors.limit = "Limit is required";
+  } else if (Number.isNaN(Number(values.limit))) {
+    errors.limit = "Limit must be a number";
+  } else if (Number(values.limit) <= 0) {
+    errors.limit = "Limit must be greater than 0";
+  }
+
+  return errors;
+}
+
 export default function BudgetsPage({ token, onAuthError }) {
-  const month = getCurrentMonth();
+  const [month, setMonth] = useState(getCurrentMonth());
 
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,8 +74,21 @@ export default function BudgetsPage({ token, onAuthError }) {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [budgetMonth, setBudgetMonth] = useState(month);
   const [limit, setLimit] = useState("");
-  const [editingId, setEditingId] = useState(null);
 
+  const [editingId, setEditingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  // Keep the form month synchronized with the displayed month
+  // when adding a new budget.
+  useEffect(() => {
+    if (editingId === null) {
+      setBudgetMonth(month);
+    }
+  }, [month, editingId]);
+
+  // Load budgets whenever the selected month changes.
   useEffect(() => {
     async function loadBudgets() {
       try {
@@ -48,7 +109,9 @@ export default function BudgetsPage({ token, onAuthError }) {
       }
     }
 
-    if (token) loadBudgets();
+    if (token) {
+      loadBudgets();
+    }
   }, [token, month, onAuthError]);
 
   function resetForm() {
@@ -56,6 +119,7 @@ export default function BudgetsPage({ token, onAuthError }) {
     setBudgetMonth(month);
     setLimit("");
     setEditingId(null);
+    setFieldErrors({});
   }
 
   function handleEdit(budget) {
@@ -63,6 +127,7 @@ export default function BudgetsPage({ token, onAuthError }) {
     setCategory(budget.category);
     setBudgetMonth(budget.month);
     setLimit(String(budget.limit));
+    setFieldErrors({});
     setError("");
 
     window.scrollTo({
@@ -70,31 +135,49 @@ export default function BudgetsPage({ token, onAuthError }) {
       behavior: "smooth",
     });
   }
+
   async function handleDelete(id) {
-  try {
-    setError("");
+    try {
+      setDeleting(true);
+      setError("");
 
-    await deleteBudget(token, id);
+      await deleteBudget(token, id);
 
-    setBudgets((current) =>
-      current.filter((b) => b.id !== id)
-    );
-  } catch (err) {
-    if (err.status === 401) {
-      onAuthError();
-      return;
+      setBudgets((current) =>
+        current.filter((b) => b.id !== id)
+      );
+
+      setDeletingId(null);
+    } catch (err) {
+      if (err.status === 401) {
+        onAuthError();
+        return;
+      }
+
+      setError(err.apiMessage || "Unable to delete budget.");
+    } finally {
+      setDeleting(false);
     }
-
-    setError(err.apiMessage || "Unable to delete budget.");
   }
-}
 
   async function handleSubmit(e) {
     e.preventDefault();
 
+    setError("");
+
+    const errors = validateBudgetForm(
+      { category, month: budgetMonth, limit },
+      CATEGORIES
+    );
+
+    setFieldErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+
     try {
       setSubmitting(true);
-      setError("");
 
       const body = {
         category,
@@ -105,15 +188,19 @@ export default function BudgetsPage({ token, onAuthError }) {
       if (editingId !== null) {
         const data = await updateBudget(token, editingId, body);
 
-        setBudgets((current) => {
-          if (budgetMonth !== month) {
-            return current.filter((b) => b.id !== editingId);
-          }
-
-          return current.map((b) =>
-            b.id === editingId ? data.budget : b
+        if (budgetMonth === month) {
+          setBudgets((current) =>
+            current.map((b) =>
+              b.id === editingId ? data.budget : b
+            )
           );
-        });
+        } else {
+          setBudgets((current) =>
+            current.filter((b) => b.id !== editingId)
+          );
+
+          setMonth(budgetMonth);
+        }
 
         resetForm();
       } else {
@@ -121,9 +208,12 @@ export default function BudgetsPage({ token, onAuthError }) {
 
         if (budgetMonth === month) {
           setBudgets((current) => [...current, data.budget]);
+        } else {
+          setMonth(budgetMonth);
         }
 
         setLimit("");
+        setFieldErrors({});
       }
     } catch (err) {
       if (err.status === 401) {
@@ -131,6 +221,7 @@ export default function BudgetsPage({ token, onAuthError }) {
         return;
       }
 
+      // Keep the user's entered values if the server rejects the request.
       setError(
         err.apiMessage ||
           (editingId !== null
@@ -152,6 +243,34 @@ export default function BudgetsPage({ token, onAuthError }) {
         Track your spending against your monthly limits.
       </p>
 
+      {/* Month navigation */}
+      <div className="mb-6 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
+        <button
+          type="button"
+          onClick={() =>
+            setMonth((current) => shiftMonth(current, -1))
+          }
+          className="rounded-lg bg-violet-100 px-4 py-2 font-semibold text-violet-700 hover:bg-violet-200"
+        >
+          Previous
+        </button>
+
+        <h2 className="text-lg font-bold text-slate-800">
+          {formatMonth(month)}
+        </h2>
+
+        <button
+          type="button"
+          onClick={() =>
+            setMonth((current) => shiftMonth(current, 1))
+          }
+          className="rounded-lg bg-violet-100 px-4 py-2 font-semibold text-violet-700 hover:bg-violet-200"
+        >
+          Next
+        </button>
+      </div>
+
+      {/* Add / Edit budget form */}
       <form
         onSubmit={handleSubmit}
         className="mb-8 grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-3"
@@ -160,12 +279,22 @@ export default function BudgetsPage({ token, onAuthError }) {
           {editingId !== null ? "Edit Budget" : "Add New Budget"}
         </h2>
 
+        {/* Category */}
         <div>
-          <label className="mb-2 block font-semibold">Category</label>
+          <label className="mb-2 block font-semibold">
+            Category
+          </label>
 
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setFieldErrors((current) => ({
+                ...current,
+                category: "",
+              }));
+            }}
+            disabled={submitting}
             className="w-full rounded-lg border border-slate-300 p-3"
           >
             {CATEGORIES.map((item) => (
@@ -174,20 +303,42 @@ export default function BudgetsPage({ token, onAuthError }) {
               </option>
             ))}
           </select>
+
+          {fieldErrors.category && (
+            <p className="mt-1 text-sm text-red-600">
+              {fieldErrors.category}
+            </p>
+          )}
         </div>
 
+        {/* Month */}
         <div>
-          <label className="mb-2 block font-semibold">Month</label>
+          <label className="mb-2 block font-semibold">
+            Month
+          </label>
 
           <input
             type="month"
             value={budgetMonth}
-            onChange={(e) => setBudgetMonth(e.target.value)}
-            required
+            onChange={(e) => {
+              setBudgetMonth(e.target.value);
+              setFieldErrors((current) => ({
+                ...current,
+                month: "",
+              }));
+            }}
+            disabled={submitting}
             className="w-full rounded-lg border border-slate-300 p-3"
           />
+
+          {fieldErrors.month && (
+            <p className="mt-1 text-sm text-red-600">
+              {fieldErrors.month}
+            </p>
+          )}
         </div>
 
+        {/* Budget limit */}
         <div>
           <label className="mb-2 block font-semibold">
             Budget limit (₹)
@@ -195,14 +346,25 @@ export default function BudgetsPage({ token, onAuthError }) {
 
           <input
             type="number"
-            min="0.01"
             step="0.01"
             value={limit}
-            onChange={(e) => setLimit(e.target.value)}
+            onChange={(e) => {
+              setLimit(e.target.value);
+              setFieldErrors((current) => ({
+                ...current,
+                limit: "",
+              }));
+            }}
             placeholder="e.g. 5000"
-            required
+            disabled={submitting}
             className="w-full rounded-lg border border-slate-300 p-3"
           />
+
+          {fieldErrors.limit && (
+            <p className="mt-1 text-sm text-red-600">
+              {fieldErrors.limit}
+            </p>
+          )}
         </div>
 
         <button
@@ -224,13 +386,14 @@ export default function BudgetsPage({ token, onAuthError }) {
             type="button"
             onClick={resetForm}
             disabled={submitting}
-            className="rounded-lg border border-slate-300 px-5 py-3 font-bold text-slate-700 hover:bg-slate-50 sm:col-span-3"
+            className="rounded-lg border border-slate-300 px-5 py-3 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:col-span-3"
           >
             Cancel Editing
           </button>
         )}
       </form>
 
+      {/* API error */}
       {error && (
         <p
           role="alert"
@@ -240,11 +403,12 @@ export default function BudgetsPage({ token, onAuthError }) {
         </p>
       )}
 
+      {/* Budget list */}
       {loading ? (
         <p className="text-slate-500">Loading budgets...</p>
-      ) : error ? null : budgets.length === 0 ? (
+      ) : error && budgets.length === 0 ? null : budgets.length === 0 ? (
         <p className="rounded-xl bg-slate-50 p-6 text-center text-slate-500">
-          No budgets created for {month} yet.
+          No budgets created for {formatMonth(month)} yet.
         </p>
       ) : (
         <section className="grid gap-5 sm:grid-cols-2">
@@ -316,23 +480,54 @@ export default function BudgetsPage({ token, onAuthError }) {
                   />
                 </div>
 
-<div className="mt-5 flex gap-3">
-  <button
-    type="button"
-    onClick={() => handleEdit(budget)}
-    className="flex-1 rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-700"
-  >
-    Edit Budget
-  </button>
+                {/* In-page delete confirmation */}
+                {deletingId === budget.id ? (
+                  <div className="mt-5 rounded-lg border border-red-200 bg-white p-4">
+                    <p className="mb-3 font-semibold text-red-700">
+                      Are you sure you want to delete this budget?
+                    </p>
 
-  <button
-    type="button"
-    onClick={() => handleDelete(budget.id)}
-    className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"
-  >
-    Delete Budget
-  </button>
-</div>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(budget.id)}
+                        disabled={deleting}
+                        className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {deleting ? "Deleting..." : "Confirm Delete"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeletingId(null)}
+                        disabled={deleting}
+                        className="flex-1 rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-5 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(budget)}
+                      disabled={submitting || deleting}
+                      className="flex-1 rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                    >
+                      Edit Budget
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeletingId(budget.id)}
+                      disabled={submitting || deleting}
+                      className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                      Delete Budget
+                    </button>
+                  </div>
+                )}
               </article>
             );
           })}
