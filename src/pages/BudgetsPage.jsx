@@ -185,6 +185,10 @@ export default function BudgetsPage({ token, onAuthError }) {
         limit: Number(limit),
       };
 
+      // NOTE: We update only the edited budget using the
+// updated budget returned by the server.
+// We use map() to create a new array instead of
+// fetching the entire budget list again.
       if (editingId !== null) {
         const data = await updateBudget(token, editingId, body);
 
