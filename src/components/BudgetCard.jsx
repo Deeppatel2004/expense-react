@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatMoney } from "../helpers";
+import DeleteConfirmation from "./DeleteConfirmation";
 
 export default function BudgetCard({
   budget,
@@ -31,9 +32,7 @@ export default function BudgetCard({
   return (
     <article className={`rounded-2xl border p-5 shadow-sm ${status.card}`}>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-slate-800">
-          {budget.category}
-        </h2>
+        <h2 className="text-xl font-bold text-slate-800">{budget.category}</h2>
         <span className="font-bold">{status.text}</span>
       </div>
 
@@ -67,31 +66,13 @@ export default function BudgetCard({
       </div>
 
       {confirmDelete ? (
-        <div className="mt-5 rounded-lg border border-red-200 bg-white p-4">
-          <p className="mb-3 font-semibold text-red-700">
-            Are you sure you want to delete this budget?
-          </p>
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => onConfirmDelete(budget.id)}
-              disabled={deleting}
-              className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-            >
-              {deleting ? "Deleting..." : "Confirm Delete"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(false)}
-              disabled={deleting}
-              className="flex-1 rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+        <DeleteConfirmation
+          title="Delete budget"
+          message={`Are you sure you want to delete the ${budget.category} budget?`}
+          onConfirm={() => onConfirmDelete(budget.id)}
+          onCancel={() => setConfirmDelete(false)}
+          loading={deleting}
+        />
       ) : (
         <div className="mt-5 flex gap-3">
           <button
