@@ -43,3 +43,27 @@ This prevents category mismatches between the frontend and backend.
 - Added a loading state to expense deletion.
 - Frontend tests: 6/6 passed.
 - Frontend lint and build: passed.
+
+## Day 40 - Part 4: Make the Page Small
+
+### Before / Current Line Counts
+
+- BudgetsPage.jsx: 147 lines (target: under 150).
+- BudgetCard.jsx: 99 lines.
+- BudgetForm.jsx: 238 lines.
+- Total: 484 lines (target: under 624).
+
+### Responsibility Review
+
+- ALL: Month, budgets state, API calls, loading, errors and page handlers stay in BudgetsPage.
+- ONE: Budget numbers, status, progress bar, buttons and delete confirmation stay in BudgetCard.
+- NEITHER: Page layout and wrapper markup stay in the page.
+- BudgetList maps budgets to BudgetCard and keeps keys on list items.
+- BudgetForm handles both adding and editing through initialBudget.
+
+### Result
+
+- Both line-count targets were already met.
+- No unnecessary code movement was made.
+- No child imports api.js or accesses the token directly.
+- Child components call parent callbacks instead of changing the page array directly.
