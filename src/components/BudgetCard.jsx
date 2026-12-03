@@ -29,6 +29,8 @@ export default function BudgetCard({
     },
   }[budget.status];
 
+  const barWidth = Math.min(budget.percent, 100);
+
   return (
     <article className={`rounded-2xl border p-5 shadow-sm ${status.card}`}>
       <div className="mb-4 flex items-center justify-between">
@@ -55,13 +57,13 @@ export default function BudgetCard({
         className="mt-5 h-3 overflow-hidden rounded-full bg-slate-200"
         role="progressbar"
         aria-label={`${budget.category} budget used`}
-        aria-valuenow={Math.min(budget.percent, 100)}
+        aria-valuenow={barWidth}
         aria-valuemin="0"
         aria-valuemax="100"
       >
         <div
           className={`h-full rounded-full ${status.bar}`}
-          style={{ width: `${Math.min(budget.percent, 100)}%` }}
+          style={{ width: `${barWidth}%` }}
         />
       </div>
 
@@ -79,6 +81,7 @@ export default function BudgetCard({
             type="button"
             onClick={() => onEdit(budget)}
             disabled={submitting || deleting}
+            aria-label={`Edit ${budget.category} budget`}
             className="flex-1 rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
           >
             Edit Budget
@@ -88,6 +91,7 @@ export default function BudgetCard({
             type="button"
             onClick={() => setConfirmDelete(true)}
             disabled={submitting || deleting}
+            aria-label={`Delete ${budget.category} budget`}
             className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
             Delete Budget
