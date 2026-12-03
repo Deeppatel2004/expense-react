@@ -1,62 +1,52 @@
-
+import { useState } from "react";
 import { formatMoney } from "../helpers";
 
 export default function BudgetCard({
   budget,
-  deletingId,
   deleting,
   submitting,
   onEdit,
-  onDeleteClick,
   onConfirmDelete,
-  onCancelDelete,
 }) {
-  const statusClass =
-    budget.status === "over"
-      ? "border-red-300 bg-red-50"
-      : budget.status === "warning"
-        ? "border-amber-300 bg-amber-50"
-        : "border-emerald-200 bg-white";
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const barClass =
-    budget.status === "over"
-      ? "bg-red-600"
-      : budget.status === "warning"
-        ? "bg-amber-500"
-        : "bg-emerald-600";
-
-  const statusText =
-    budget.status === "over"
-      ? "Over budget"
-      : budget.status === "warning"
-        ? "Near limit"
-        : "On track";
+  const status = {
+    over: {
+      card: "border-red-300 bg-red-50",
+      bar: "bg-red-600",
+      text: "Over budget",
+    },
+    warning: {
+      card: "border-amber-300 bg-amber-50",
+      bar: "bg-amber-500",
+      text: "Near limit",
+    },
+    ok: {
+      card: "border-emerald-200 bg-white",
+      bar: "bg-emerald-600",
+      text: "On track",
+    },
+  }[budget.status];
 
   return (
-    <article
-      className={`rounded-2xl border p-5 shadow-sm ${statusClass}`}
-    >
+    <article className={`rounded-2xl border p-5 shadow-sm ${status.card}`}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-xl font-bold text-slate-800">
           {budget.category}
         </h2>
-
-        <span className="font-bold">{statusText}</span>
+        <span className="font-bold">{status.text}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 text-sm">
         <p>
           Limit: <strong>{formatMoney(budget.limit)}</strong>
         </p>
-
         <p>
           Spent: <strong>{formatMoney(budget.spent)}</strong>
         </p>
-
         <p>
           Left: <strong>{formatMoney(budget.left)}</strong>
         </p>
-
         <p>
           Used: <strong>{budget.percent}%</strong>
         </p>
@@ -71,15 +61,12 @@ export default function BudgetCard({
         aria-valuemax="100"
       >
         <div
-          className={`h-full rounded-full ${barClass}`}
-          style={{
-            width: `${Math.min(budget.percent, 100)}%`,
-          }}
+          className={`h-full rounded-full ${status.bar}`}
+          style={{ width: `${Math.min(budget.percent, 100)}%` }}
         />
       </div>
 
-      {/* In-page delete confirmation */}
-      {deletingId === budget.id ? (
+      {confirmDelete ? (
         <div className="mt-5 rounded-lg border border-red-200 bg-white p-4">
           <p className="mb-3 font-semibold text-red-700">
             Are you sure you want to delete this budget?
@@ -97,7 +84,7 @@ export default function BudgetCard({
 
             <button
               type="button"
-              onClick={onCancelDelete}
+              onClick={() => setConfirmDelete(false)}
               disabled={deleting}
               className="flex-1 rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 disabled:opacity-50"
             >
@@ -118,7 +105,7 @@ export default function BudgetCard({
 
           <button
             type="button"
-            onClick={() => onDeleteClick(budget.id)}
+            onClick={() => setConfirmDelete(true)}
             disabled={submitting || deleting}
             className="flex-1 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
