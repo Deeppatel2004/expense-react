@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -28,6 +27,7 @@ export default function ExpensesPage({ token, onAuthError }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editingExpense, setEditingExpense] = useState(null);
+  const [deletingExpense, setDeletingExpense] = useState(null);
 
   // Search and filter states
   const [search, setSearch] = useState("");
@@ -110,28 +110,32 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
   }
 
-  // Delete expense
-  async function handleDelete(id) {
+  // Confirm and delete expense
+  async function handleDelete() {
+    if (!deletingExpense) return;
+
+    const id = getExpenseId(deletingExpense);
+
     if (!id) {
       setError("Expense ID is missing.");
+      setDeletingExpense(null);
       return;
     }
 
-    const confirmed = window.confirm("Delete this expense?");
-
-    if (!confirmed) return;
-
     try {
+      setError("");
+
       await deleteExpense(token, id);
 
       setExpenses((prev) =>
-        prev.filter((expense) => getExpenseId(expense) !== id)
+        prev.filter((expense) => getExpenseId(expense) !== id),
       );
 
       if (editingExpense && getExpenseId(editingExpense) === id) {
         setEditingExpense(null);
       }
 
+      setDeletingExpense(null);
       setRefreshSummary((prev) => prev + 1);
     } catch (err) {
       if (err.status === 401) {
@@ -142,7 +146,6 @@ export default function ExpensesPage({ token, onAuthError }) {
       setError(err.apiMessage || "Something went wrong.");
     }
   }
-
   // Apply category and month filters locally
   const categoryMonthExpenses = expenses.filter((expense) => {
     const expenseMonth = String(expense.date).slice(0, 7);
@@ -177,7 +180,7 @@ export default function ExpensesPage({ token, onAuthError }) {
   // Calculate filtered total
   const total = filteredExpenses.reduce(
     (sum, expense) => sum + Number(expense.amount),
-    0
+    0,
   );
 
   // Clear all filters
@@ -249,18 +252,48 @@ export default function ExpensesPage({ token, onAuthError }) {
           onEndDateChange={setEndDate}
           onClearFilters={clearFilters}
         />
+        {/* Delete Confirmation */}
+        {deletingExpense && (
+          <div
+            className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4"
+            role="group"
+            aria-labelledby="delete-expense-title"
+          >
+            <h3 id="delete-expense-title" className="font-bold text-red-800">
+              Delete this expense?
+            </h3>
+
+            <p className="mt-1 text-sm text-red-700">
+              Are you sure you want to delete "{deletingExpense.title}"?
+            </p>
+
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeletingExpense(null)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white"
+              >
+                Confirm delete
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Loading */}
         {loading && (
-          <p className="py-8 text-center text-slate-500">
-            Loading expenses...
-          </p>
+          <p className="py-8 text-center text-slate-500">Loading expenses...</p>
         )}
 
         {/* Error */}
-        {error && (
-          <p className="py-8 text-center text-red-600">{error}</p>
-        )}
+        {error && <p className="py-8 text-center text-red-600">{error}</p>}
 
         {/* No Expenses Yet */}
         {!loading && !error && expenses.length === 0 && (
@@ -325,7 +358,10 @@ export default function ExpensesPage({ token, onAuthError }) {
                         <button
                           type="button"
                           className="min-h-9 rounded-lg bg-red-100 px-3 text-sm font-bold text-red-600"
-                          onClick={() => handleDelete(id)}
+                          onClick={() => {
+                            setError("");
+                            setDeletingExpense(expense);
+                          }}
                           disabled={!id}
                         >
                           Delete
@@ -401,7 +437,10 @@ export default function ExpensesPage({ token, onAuthError }) {
                             <button
                               type="button"
                               className="min-h-9 rounded-md bg-red-100 px-3 text-sm font-extrabold text-red-600"
-                              onClick={() => handleDelete(id)}
+                              onClick={() => {
+                                setError("");
+                                setDeletingExpense(expense);
+                              }}
                               disabled={!id}
                             >
                               Delete
