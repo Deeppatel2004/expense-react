@@ -1,4 +1,3 @@
-
 const BASE = import.meta.env.VITE_API_URL;
 
 // Add token to request headers
@@ -14,15 +13,19 @@ export function pickMessage(data, fallback) {
     return fallback;
   }
 
-  if (typeof data.message === "string") {
+  if (typeof data.message === "string" && data.message.trim() !== "") {
     return data.message;
   }
 
-  if (typeof data.error === "string") {
+  if (typeof data.error === "string" && data.error.trim() !== "") {
     return data.error;
   }
 
-  if (data.error && typeof data.error.message === "string") {
+  if (
+    data.error &&
+    typeof data.error.message === "string" &&
+    data.error.message.trim() !== ""
+  ) {
     return data.error.message;
   }
 
