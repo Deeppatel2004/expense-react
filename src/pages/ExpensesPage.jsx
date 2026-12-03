@@ -17,6 +17,7 @@ import {
 import ExpenseForm from "../components/ExpenseForm";
 import ExpenseSummary from "../components/ExpenseSummary";
 import ExpenseFilters from "../components/ExpenseFilters";
+import DeleteConfirmation from "../components/DeleteConfirmation";
 
 function getExpenseId(expense) {
   return expense._id || expense.id;
@@ -28,6 +29,7 @@ export default function ExpensesPage({ token, onAuthError }) {
   const [error, setError] = useState("");
   const [editingExpense, setEditingExpense] = useState(null);
   const [deletingExpense, setDeletingExpense] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Search and filter states
   const [search, setSearch] = useState("");
@@ -112,7 +114,7 @@ export default function ExpensesPage({ token, onAuthError }) {
 
   // Confirm and delete expense
   async function handleDelete() {
-    if (!deletingExpense) return;
+    if (!deletingExpense || deleting) return;
 
     const id = getExpenseId(deletingExpense);
 
@@ -123,6 +125,7 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
 
     try {
+      setDeleting(true);
       setError("");
 
       await deleteExpense(token, id);
@@ -144,8 +147,11 @@ export default function ExpensesPage({ token, onAuthError }) {
       }
 
       setError(err.apiMessage || "Something went wrong.");
+    } finally {
+      setDeleting(false);
     }
   }
+
   // Apply category and month filters locally
   const categoryMonthExpenses = expenses.filter((expense) => {
     const expenseMonth = String(expense.date).slice(0, 7);
@@ -254,37 +260,13 @@ export default function ExpensesPage({ token, onAuthError }) {
         />
         {/* Delete Confirmation */}
         {deletingExpense && (
-          <div
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4"
-            role="group"
-            aria-labelledby="delete-expense-title"
-          >
-            <h3 id="delete-expense-title" className="font-bold text-red-800">
-              Delete this expense?
-            </h3>
-
-            <p className="mt-1 text-sm text-red-700">
-              Are you sure you want to delete "{deletingExpense.title}"?
-            </p>
-
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDeletingExpense(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-              >
-                Confirm delete
-              </button>
-            </div>
-          </div>
+          <DeleteConfirmation
+            title="Delete this expense?"
+            message={`Are you sure you want to delete "${deletingExpense.title}"?`}
+            onConfirm={handleDelete}
+            onCancel={() => setDeletingExpense(null)}
+            loading={deleting}
+          />
         )}
 
         {/* Loading */}
