@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import {
   listExpenses,
@@ -14,6 +15,8 @@ import {
   searchExpenses,
 } from "../helpers";
 
+import { CATEGORIES } from "../constants";
+
 import ExpenseForm from "../components/ExpenseForm";
 import ExpenseSummary from "../components/ExpenseSummary";
 import ExpenseFilters from "../components/ExpenseFilters";
@@ -24,6 +27,15 @@ function getExpenseId(expense) {
 }
 
 export default function ExpensesPage({ token, onAuthError }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Search and category are owned by the URL.
+  const search = searchParams.get("q") || "";
+
+  const urlCategory = searchParams.get("category");
+
+  const category = CATEGORIES.includes(urlCategory) ? urlCategory : "";
+
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -31,18 +43,49 @@ export default function ExpensesPage({ token, onAuthError }) {
   const [deletingExpense, setDeletingExpense] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Search and filter states
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  // Other filters remain in component state.
   const [month, setMonth] = useState("");
   const [sort, setSort] = useState("date-desc");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
 
-  // Refresh summary when expenses change
+  // Refresh summary when expenses change.
   const [refreshSummary, setRefreshSummary] = useState(0);
 
-  // Load expenses from API
+  // Update search in URL without creating history for every character.
+  function handleSearchChange(value) {
+    setSearchParams(
+      (currentParams) => {
+        const nextParams = new URLSearchParams(currentParams);
+
+        if (value) {
+          nextParams.set("q", value);
+        } else {
+          nextParams.delete("q");
+        }
+
+        return nextParams;
+      },
+      { replace: true },
+    );
+  }
+
+  // Update category in URL.
+  function handleCategoryChange(value) {
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams);
+
+      if (CATEGORIES.includes(value)) {
+        nextParams.set("category", value);
+      } else {
+        nextParams.delete("category");
+      }
+
+      return nextParams;
+    });
+  }
+
+  // Load expenses from API.
   const loadExpenses = useCallback(async () => {
     try {
       setLoading(true);
@@ -63,12 +106,12 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
   }, [token, onAuthError]);
 
-  // Fetch all expenses when token changes
+  // Fetch all expenses when token changes.
   useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
 
-  // Add expense
+  // Add expense.
   async function handleAdd(expense) {
     try {
       await createExpense(token, expense);
@@ -85,13 +128,13 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
   }
 
-  // Select expense for editing
+  // Select expense for editing.
   function handleEdit(expense) {
     setEditingExpense(expense);
     setError("");
   }
 
-  // Update expense
+  // Update expense.
   async function handleUpdate(updatedData) {
     try {
       const id = getExpenseId(editingExpense);
@@ -112,7 +155,7 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
   }
 
-  // Confirm and delete expense
+  // Confirm and delete expense.
   async function handleDelete() {
     if (!deletingExpense || deleting) return;
 
@@ -152,7 +195,7 @@ export default function ExpensesPage({ token, onAuthError }) {
     }
   }
 
-  // Apply category and month filters locally
+  // Apply category and month filters locally.
   const categoryMonthExpenses = expenses.filter((expense) => {
     const expenseMonth = String(expense.date).slice(0, 7);
 
@@ -163,13 +206,13 @@ export default function ExpensesPage({ token, onAuthError }) {
     return matchesCategory && matchesMonth;
   });
 
-  // Search by title or notes
+  // Search by title or notes.
   const searchedExpenses = searchExpenses(categoryMonthExpenses, search);
 
-  // Sort expenses
+  // Sort expenses.
   const sortedExpenses = sortExpenses(searchedExpenses, sort);
 
-  // Apply date filters
+  // Apply date filters.
   const filteredExpenses = sortedExpenses.filter((expense) => {
     const expenseDate = String(expense.date).slice(0, 10);
 
@@ -180,19 +223,26 @@ export default function ExpensesPage({ token, onAuthError }) {
     return matchesStartDate && matchesEndDate;
   });
 
-  // Dynamic month options
+  // Dynamic month options.
   const availableMonths = monthOptions(expenses);
 
-  // Calculate filtered total
+  // Calculate filtered total.
   const total = filteredExpenses.reduce(
     (sum, expense) => sum + Number(expense.amount),
     0,
   );
 
-  // Clear all filters
+  // Clear all filters.
   function clearFilters() {
-    setSearch("");
-    setCategory("");
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams);
+
+      nextParams.delete("q");
+      nextParams.delete("category");
+
+      return nextParams;
+    });
+
     setMonth("");
     setStartDate("");
     setEndDate("");
@@ -244,11 +294,11 @@ export default function ExpensesPage({ token, onAuthError }) {
         {/* Search and Filters */}
         <ExpenseFilters
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={handleSearchChange}
           sort={sort}
           onSortChange={setSort}
           category={category}
-          onCategoryChange={setCategory}
+          onCategoryChange={handleCategoryChange}
           month={month}
           onMonthChange={setMonth}
           availableMonths={availableMonths}
@@ -258,6 +308,7 @@ export default function ExpensesPage({ token, onAuthError }) {
           onEndDateChange={setEndDate}
           onClearFilters={clearFilters}
         />
+
         {/* Delete Confirmation */}
         {deletingExpense && (
           <DeleteConfirmation

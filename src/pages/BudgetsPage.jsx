@@ -1,19 +1,35 @@
-
 import { useEffect, useState } from "react";
-import {getBudgets,createBudget,updateBudget,deleteBudget,
-} from "../api";
-import {getCurrentMonth,shiftMonth, formatMonth,
+import { useSearchParams } from "react-router-dom";
+
+import { getBudgets, createBudget, updateBudget, deleteBudget } from "../api";
+
+import {
+  getCurrentMonth,
+  shiftMonth,
+  formatMonth,
 } from "../helpers/budgetDate";
+
 import BudgetForm from "../components/BudgetForm";
 import BudgetMonthNavigation from "../components/BudgetMonthNavigation";
 import BudgetList from "../components/BudgetList";
 import BudgetPageHeader from "../components/BudgetPageHeader";
 import BudgetEmptyState from "../components/BudgetEmptyState";
 import BudgetLoadingState from "../components/BudgetLoadingState";
+
 import { handleApiError } from "../helpers/budgetApiError";
 
+function isValidMonth(value) {
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
 export default function BudgetsPage({ token, onAuthError }) {
-  const [month, setMonth] = useState(getCurrentMonth());
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // URL owns the selected month.
+  const urlMonth = searchParams.get("month");
+
+  const month = isValidMonth(urlMonth) ? urlMonth : getCurrentMonth();
+
   const [budgets, setBudgets] = useState([]);
   const [editingBudget, setEditingBudget] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -26,95 +42,114 @@ export default function BudgetsPage({ token, onAuthError }) {
       try {
         setLoading(true);
         setError("");
+
         const data = await getBudgets(token, month);
         setBudgets(data.budgets);
       } catch (err) {
-  handleApiError(
-    err,
-    onAuthError,
-    setError,
-    "Unable to load budgets."
-  );
-} finally {
+        handleApiError(err, onAuthError, setError, "Unable to load budgets.");
+      } finally {
         setLoading(false);
       }
     }
- if (token) loadBudgets();
+
+    if (token) loadBudgets();
   }, [token, month, onAuthError]);
+
+  function handleMonthChange(step) {
+    const nextMonth = shiftMonth(month, step);
+
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams);
+
+      nextParams.set("month", nextMonth);
+
+      return nextParams;
+    });
+  }
 
   function handleEdit(budget) {
     setEditingBudget(budget);
     setError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   }
 
   async function handleDelete(id) {
     try {
       setDeleting(true);
       setError("");
+
       await deleteBudget(token, id);
 
       setBudgets((current) => current.filter((b) => b.id !== id));
     } catch (err) {
-  handleApiError(
-    err,
-    onAuthError,
-    setError,
-    "Unable to delete budget."
-  );
-} finally {
+      handleApiError(err, onAuthError, setError, "Unable to delete budget.");
+    } finally {
       setDeleting(false);
     }
   }
 
-async function handleSubmit(values) {
-  const isEditing = Boolean(editingBudget);
-  try {
-    setSubmitting(true);
-    setError("");
-    const data = isEditing
-      ? await updateBudget(token, editingBudget.id, values)
-      : await createBudget(token, values);
-    if (values.month === month) {
-      setBudgets((current) =>
-        isEditing
-          ? current.map((b) =>
-              b.id === editingBudget.id ? data.budget : b
-            )
-          : [...current, data.budget]
-      );
-    } else {
-      if (isEditing) {
-        setBudgets((current) =>
-          current.filter((b) => b.id !== editingBudget.id)
-        );
-      }
-      setMonth(values.month);
-    }
+  async function handleSubmit(values) {
+    const isEditing = Boolean(editingBudget);
 
-    if (isEditing) setEditingBudget(null);
-  } catch (err) {
-    handleApiError(
-      err,
-      onAuthError,
-      setError,
-      isEditing
-        ? "Unable to update budget."
-        : "Unable to create budget."
-    );
-  } finally {
-    setSubmitting(false);
+    try {
+      setSubmitting(true);
+      setError("");
+
+      const data = isEditing
+        ? await updateBudget(token, editingBudget.id, values)
+        : await createBudget(token, values);
+
+      if (values.month === month) {
+        setBudgets((current) =>
+          isEditing
+            ? current.map((b) => (b.id === editingBudget.id ? data.budget : b))
+            : [...current, data.budget],
+        );
+      } else {
+        if (isEditing) {
+          setBudgets((current) =>
+            current.filter((b) => b.id !== editingBudget.id),
+          );
+        }
+
+        setSearchParams((currentParams) => {
+          const nextParams = new URLSearchParams(currentParams);
+
+          nextParams.set("month", values.month);
+
+          return nextParams;
+        });
+      }
+
+      if (isEditing) {
+        setEditingBudget(null);
+      }
+    } catch (err) {
+      handleApiError(
+        err,
+        onAuthError,
+        setError,
+        isEditing ? "Unable to update budget." : "Unable to create budget.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
-}
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <BudgetPageHeader />
-<BudgetMonthNavigation
-  month={month}
-  formatMonth={formatMonth}
-  onChange={(step) => setMonth((current) => shiftMonth(current, step))}
-/>
+
+      <BudgetMonthNavigation
+        month={month}
+        formatMonth={formatMonth}
+        onChange={handleMonthChange}
+      />
+
       <BudgetForm
         key={editingBudget?.id || `new-${month}`}
         initialBudget={editingBudget}
@@ -129,18 +164,19 @@ async function handleSubmit(values) {
           {error}
         </p>
       )}
+
       {loading ? (
-<BudgetLoadingState />
+        <BudgetLoadingState />
       ) : error && budgets.length === 0 ? null : budgets.length === 0 ? (
-<BudgetEmptyState month={formatMonth(month)} />
+        <BudgetEmptyState month={formatMonth(month)} />
       ) : (
-<BudgetList
-  budgets={budgets}
-  deleting={deleting}
-  submitting={submitting}
-  onEdit={handleEdit}
-  onConfirmDelete={handleDelete}
-/>
+        <BudgetList
+          budgets={budgets}
+          deleting={deleting}
+          submitting={submitting}
+          onEdit={handleEdit}
+          onConfirmDelete={handleDelete}
+        />
       )}
     </main>
   );
