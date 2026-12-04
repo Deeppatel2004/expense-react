@@ -10,7 +10,6 @@ import {
 } from "../helpers/budgetDate";
 
 import BudgetForm from "../components/BudgetForm";
-import BudgetMonthNavigation from "../components/BudgetMonthNavigation";
 import BudgetList from "../components/BudgetList";
 import { handleApiError } from "../helpers/budgetApiError";
 
@@ -152,11 +151,27 @@ export default function BudgetsPage({ token, onAuthError }) {
         Track your spending against your monthly limits.
       </p>
 
-      <BudgetMonthNavigation
-        month={month}
-        formatMonth={formatMonth}
-        onChange={handleMonthChange}
-      />
+      <div className="mb-6 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => handleMonthChange(-1)}
+          aria-label="Go to previous month"
+          className="rounded-lg border px-4 py-2 hover:bg-gray-50"
+        >
+          Previous
+        </button>
+
+        <h2 className="text-lg font-semibold">{formatMonth(month)}</h2>
+
+        <button
+          type="button"
+          onClick={() => handleMonthChange(1)}
+          aria-label="Go to next month"
+          className="rounded-lg border px-4 py-2 hover:bg-gray-50"
+        >
+          Next
+        </button>
+      </div>
 
       <BudgetForm
         key={editingBudget?.id || `new-${month}`}
