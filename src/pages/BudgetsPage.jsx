@@ -12,14 +12,16 @@ import {
 import BudgetForm from "../components/BudgetForm";
 import BudgetMonthNavigation from "../components/BudgetMonthNavigation";
 import BudgetList from "../components/BudgetList";
-import BudgetPageHeader from "../components/BudgetPageHeader";
-import BudgetEmptyState from "../components/BudgetEmptyState";
-import BudgetLoadingState from "../components/BudgetLoadingState";
-
 import { handleApiError } from "../helpers/budgetApiError";
 
 function isValidMonth(value) {
-  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+    return false;
+  }
+
+  const year = Number(value.slice(0, 4));
+
+  return year >= 1900 && year <= 2100;
 }
 
 export default function BudgetsPage({ token, onAuthError }) {
@@ -142,7 +144,13 @@ export default function BudgetsPage({ token, onAuthError }) {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <BudgetPageHeader />
+      <h1 className="mb-2 text-3xl font-extrabold text-slate-800">
+        Monthly Budgets
+      </h1>
+
+      <p className="mb-8 text-slate-500">
+        Track your spending against your monthly limits.
+      </p>
 
       <BudgetMonthNavigation
         month={month}
@@ -166,9 +174,11 @@ export default function BudgetsPage({ token, onAuthError }) {
       )}
 
       {loading ? (
-        <BudgetLoadingState />
+        <p className="text-slate-500">Loading budgets...</p>
       ) : error && budgets.length === 0 ? null : budgets.length === 0 ? (
-        <BudgetEmptyState month={formatMonth(month)} />
+        <p className="rounded-xl bg-slate-50 p-6 text-center text-slate-500">
+          No budgets created for {formatMonth(month)} yet.
+        </p>
       ) : (
         <BudgetList
           budgets={budgets}
