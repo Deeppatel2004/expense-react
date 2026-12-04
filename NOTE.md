@@ -67,3 +67,31 @@ This prevents category mismatches between the frontend and backend.
 - No unnecessary code movement was made.
 - No child imports api.js or accesses the token directly.
 - Child components call parent callbacks instead of changing the page array directly.
+
+
+## Day 42 - Part 4: Un-extract
+
+### Component Decisions
+
+- DeleteConfirmation: KEEP because it is used twice and contains confirmation and loading behavior.
+- BudgetForm: KEEP because it owns form state and validation for adding and editing budgets.
+- BudgetCard: KEEP because it represents one complete budget with its display and actions.
+- BudgetList: KEEP because it owns rendering the budget collection and its React keys.
+- BudgetMonthNavigation: INLINE because it contains simple Previous/Next controls and is used only once.
+- BudgetPageHeader: INLINE because it contains only a heading and paragraph.
+- BudgetEmptyState: INLINE because it contains only a simple paragraph.
+- BudgetLoadingState: INLINE because it contains only a simple paragraph.
+
+### BudgetForm Trade-off
+
+- Combining add and edit avoids duplicating form fields and validation.
+- The cost is more conditional behavior for initial values, create/update submission, and resetting the form.
+- The component is 238 lines, but keeping one shared form is the better trade-off.
+### Result
+
+- Inlined BudgetMonthNavigation in BudgetsPage.
+- Deleted the four unused component files marked INLINE.
+- Kept BudgetList because it owns the collection mapping and React keys.
+- Tests: 6/6 passed.
+- Lint: passed.
+- Production build: passed.
