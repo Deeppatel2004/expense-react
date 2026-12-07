@@ -95,3 +95,14 @@ This prevents category mismatches between the frontend and backend.
 - Tests: 6/6 passed.
 - Lint: passed.
 - Production build: passed.
+
+## Budget Month Year Limits
+
+- Backend validation is the source of truth for the supported year range (1900–2100).
+- Frontend constants (`MIN_MONTH` and `MAX_MONTH`) mirror the backend limits for URL validation and month navigation.
+- Keep both ranges synchronized whenever the supported range changes.
+- Backend validation remains necessary because frontend validation can be bypassed.
+
+### Why Not Fetch the Limits from the API?
+
+An API configuration endpoint could provide the limits to the frontend, avoiding duplicated values. However, it adds an extra request and complexity. For this project, documented matching constants are simpler.
