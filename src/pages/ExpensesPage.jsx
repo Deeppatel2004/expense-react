@@ -16,7 +16,7 @@ import {
 } from "../helpers";
 
 import { CATEGORIES } from "../constants";
-
+import { readFilters } from "../helpers/expenseFilters";
 import ExpenseForm from "../components/ExpenseForm";
 import ExpenseSummary from "../components/ExpenseSummary";
 import ExpenseFilters from "../components/ExpenseFilters";
@@ -30,11 +30,7 @@ export default function ExpensesPage({ token, onAuthError }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Search and category are owned by the URL.
-  const search = searchParams.get("q") || "";
-
-  const urlCategory = searchParams.get("category");
-
-  const category = CATEGORIES.includes(urlCategory) ? urlCategory : "";
+  const { q: search, category } = readFilters(searchParams);
 
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -106,3 +106,12 @@ This prevents category mismatches between the frontend and backend.
 ### Why Not Fetch the Limits from the API?
 
 An API configuration endpoint could provide the limits to the frontend, avoiding duplicated values. However, it adds an extra request and complexity. For this project, documented matching constants are simpler.
+## Expense URL Filter Validation
+
+- Extracted URL search and category validation into `src/helpers/expenseFilters.js`.
+- `readFilters(searchParams)` returns `{ q, category }`.
+- Invalid categories are replaced with an empty string.
+- Empty or missing search parameters return an empty search string.
+- Search queries are preserved without truncation, including queries of 500 characters.
+- Reason: silently truncating a search could change what the user intended to find.
+- Added five tests covering valid filters, invalid categories, missing parameters, empty search, and a 500-character search.
