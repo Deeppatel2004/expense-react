@@ -7,21 +7,12 @@ import {
   getCurrentMonth,
   shiftMonth,
   formatMonth,
+  isValidMonth,
 } from "../helpers/budgetDate";
 
 import BudgetForm from "../components/BudgetForm";
 import BudgetList from "../components/BudgetList";
 import { handleApiError } from "../helpers/budgetApiError";
-
-function isValidMonth(value) {
-  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
-    return false;
-  }
-
-  const year = Number(value.slice(0, 4));
-
-  return year >= 1900 && year <= 2100;
-}
 
 export default function BudgetsPage({ token, onAuthError }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -58,6 +49,7 @@ export default function BudgetsPage({ token, onAuthError }) {
 
   function handleMonthChange(step) {
     const nextMonth = shiftMonth(month, step);
+    if (!nextMonth) return;
 
     setSearchParams((currentParams) => {
       const nextParams = new URLSearchParams(currentParams);
@@ -155,8 +147,9 @@ export default function BudgetsPage({ token, onAuthError }) {
         <button
           type="button"
           onClick={() => handleMonthChange(-1)}
+          disabled={month === "1900-01"}
           aria-label="Go to previous month"
-          className="rounded-lg border px-4 py-2 hover:bg-gray-50"
+          className="rounded-lg border px-4 py-2 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Previous
         </button>
@@ -166,8 +159,9 @@ export default function BudgetsPage({ token, onAuthError }) {
         <button
           type="button"
           onClick={() => handleMonthChange(1)}
+          disabled={month === "2100-12"}
           aria-label="Go to next month"
-          className="rounded-lg border px-4 py-2 hover:bg-gray-50"
+          className="rounded-lg border px-4 py-2 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Next
         </button>
