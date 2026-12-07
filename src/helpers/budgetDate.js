@@ -3,6 +3,68 @@ export function getCurrentMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+export const MIN_MONTH = "1900-01";
+export const MAX_MONTH = "2100-12";
+
+export function isMonthString(value) {
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+export function clampMonth(month, min, max) {
+  if (
+    !isMonthString(month) ||
+    !isMonthString(min) ||
+    !isMonthString(max) ||
+    min > max
+  ) {
+    return null;
+  }
+
+  if (month < min) return min;
+  if (month > max) return max;
+
+  return month;
+}
+
+export function shiftMonthSafe(month, step, min, max) {
+  if (
+    !isMonthString(month) ||
+    !Number.isInteger(step) ||
+    !isMonthString(min) ||
+    !isMonthString(max) ||
+    min > max
+  ) {
+    return null;
+  }
+
+  const currentMonth = clampMonth(month, min, max);
+
+  if (currentMonth === null) return null;
+
+  const shiftedMonth = shiftMonth(currentMonth, step);
+
+  if (shiftedMonth === "") {
+    return step < 0 ? min : max;
+  }
+
+  return clampMonth(shiftedMonth, min, max);
+}
+
+export function monthNavState(month, min, max) {
+  const currentMonth = clampMonth(month, min, max);
+
+  if (currentMonth === null) {
+    return {
+      canPrev: false,
+      canNext: false,
+    };
+  }
+
+  return {
+    canPrev: shiftMonthSafe(currentMonth, -1, min, max) !== currentMonth,
+    canNext: shiftMonthSafe(currentMonth, 1, min, max) !== currentMonth,
+  };
+}
+
 export function shiftMonth(month, step) {
   if (
     typeof month !== "string" ||
@@ -17,10 +79,6 @@ export function shiftMonth(month, step) {
   const newYear = Math.floor(total / 12);
   const newMonth = (total % 12) + 1;
 
-  if (newYear < 1900 || newYear > 2100) {
-    return "";
-  }
-
   return `${newYear}-${String(newMonth).padStart(2, "0")}`;
 }
 
@@ -29,14 +87,4 @@ export function formatMonth(month) {
     month: "long",
     year: "numeric",
   });
-}
-
-export function isValidMonth(value) {
-  if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
-    return false;
-  }
-
-  const year = Number(value.slice(0, 4));
-
-  return year >= 1900 && year <= 2100;
 }
