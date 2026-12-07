@@ -115,3 +115,28 @@ An API configuration endpoint could provide the limits to the frontend, avoiding
 - Search queries are preserved without truncation, including queries of 500 characters.
 - Reason: silently truncating a search could change what the user intended to find.
 - Added five tests covering valid filters, invalid categories, missing parameters, empty search, and a 500-character search.
+
+## Part 5 - Whole Day Measurement
+
+### Verified Helper Functions
+
+- `isMonthString`: validates the YYYY-MM month format.
+- `clampMonth`: keeps a month within the supported minimum and maximum.
+- `shiftMonthSafe`: safely shifts a month within the supported range.
+- `monthNavState`: checks whether Previous and Next navigation are available.
+- `readFilters`: reads and validates expense search and category filters.
+
+### Whole Day Git Measurement
+
+- Baseline: `3b63474`
+- Latest main: `04cb5da`
+- PRs landed since baseline: #14, #15, and #16.
+- Files changed: 7
+- Insertions: 298
+- Deletions: 23
+
+### Quality Checks
+
+- Tests: 34/34 passed.
+- ESLint: passed.
+- Production build: passed.
