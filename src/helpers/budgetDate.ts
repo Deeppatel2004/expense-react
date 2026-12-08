@@ -1,4 +1,4 @@
-export function getCurrentMonth() {
+export function getCurrentMonth(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -6,10 +6,15 @@ export function getCurrentMonth() {
 export const MIN_MONTH = "1900-01";
 export const MAX_MONTH = "2100-12";
 
-export function isMonthString(value) {
+export function isMonthString(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
-export function clampMonth(month, min, max) {
+
+export function clampMonth(
+  month: unknown,
+  min: unknown,
+  max: unknown,
+): string | null {
   if (
     !isMonthString(month) ||
     !isMonthString(min) ||
@@ -25,9 +30,15 @@ export function clampMonth(month, min, max) {
   return month;
 }
 
-export function shiftMonthSafe(month, step, min, max) {
+export function shiftMonthSafe(
+  month: unknown,
+  step: unknown,
+  min: unknown,
+  max: unknown,
+): string | null {
   if (
     !isMonthString(month) ||
+    typeof step !== "number" ||
     !Number.isInteger(step) ||
     !isMonthString(min) ||
     !isMonthString(max) ||
@@ -49,7 +60,11 @@ export function shiftMonthSafe(month, step, min, max) {
   return clampMonth(shiftedMonth, min, max);
 }
 
-export function monthNavState(month, min, max) {
+export function monthNavState(
+  month: unknown,
+  min: unknown,
+  max: unknown,
+): { canPrev: boolean; canNext: boolean } {
   const currentMonth = clampMonth(month, min, max);
 
   if (currentMonth === null) {
@@ -65,10 +80,11 @@ export function monthNavState(month, min, max) {
   };
 }
 
-export function shiftMonth(month, step) {
+export function shiftMonth(month: unknown, step: unknown): string {
   if (
     typeof month !== "string" ||
     !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+    typeof step !== "number" ||
     !Number.isInteger(step)
   ) {
     return "";
@@ -82,7 +98,7 @@ export function shiftMonth(month, step) {
   return `${newYear}-${String(newMonth).padStart(2, "0")}`;
 }
 
-export function formatMonth(month) {
+export function formatMonth(month: string): string {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
