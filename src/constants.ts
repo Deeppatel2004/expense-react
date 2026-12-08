@@ -7,4 +7,6 @@ export const CATEGORIES = [
   "Health",
   "Education",
   "Other",
-];
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
