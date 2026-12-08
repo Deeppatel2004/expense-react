@@ -1,4 +1,4 @@
-﻿import { CATEGORIES, type Category } from "../constants.js";
+import { CATEGORIES, type Category } from "../constants.js";
 
 export function readFilters(searchParams: URLSearchParams): {
   q: string;
