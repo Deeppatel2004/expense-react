@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { readFilters } from "../src/helpers/expenseFilters.js";
 
 describe("readFilters", () => {

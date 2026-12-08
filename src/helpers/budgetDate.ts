@@ -53,9 +53,6 @@ export function shiftMonthSafe(
 
   const shiftedMonth = shiftMonth(currentMonth, step);
 
-  if (shiftedMonth === "") {
-    return step < 0 ? min : max;
-  }
 
   return clampMonth(shiftedMonth, min, max);
 }
