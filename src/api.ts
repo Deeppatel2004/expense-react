@@ -1,61 +1,76 @@
 const BASE = import.meta.env.VITE_API_URL;
 
-// Add token to request headers
-function authHeaders(token) {
+function authHeaders(token: string): HeadersInit {
   return {
     Authorization: `Bearer ${token}`,
   };
 }
 
-// Safely extract an error message from API response
-export function pickMessage(data, fallback) {
-  if (!data || typeof data !== "object") {
-    return fallback;
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
-  if (typeof data.message === "string" && data.message.trim() !== "") {
+function isNonBlankString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+export function pickMessage(data: unknown, fallback: string): string {
+  if (!isRecord(data)) return fallback;
+
+  if (isNonBlankString(data.message)) {
     return data.message;
   }
 
-  if (typeof data.error === "string" && data.error.trim() !== "") {
+  if (isNonBlankString(data.error)) {
     return data.error;
   }
 
-  if (
-    data.error &&
-    typeof data.error.message === "string" &&
-    data.error.message.trim() !== ""
-  ) {
+  if (isRecord(data.error) && isNonBlankString(data.error.message)) {
     return data.error.message;
   }
 
   return fallback;
 }
 
-// Common function for API requests
-async function request(url, options = {}) {
+class ApiRequestError extends Error {
+  status: number;
+  apiMessage: string;
+
+  constructor(status: number, apiMessage: string) {
+    super(String(status));
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.apiMessage = apiMessage;
+  }
+}
+
+async function request(
+  url: string,
+  options: RequestInit = {},
+): Promise<unknown> {
   const res = await fetch(`${BASE}${url}`, options);
 
   if (res.status === 204) {
     return null;
   }
 
-  const data = await res.json();
+  const data: unknown = await res.json();
 
   if (!res.ok) {
-    const error = new Error(String(res.status));
-
-    error.status = res.status;
-    error.apiMessage = pickMessage(data, "Something went wrong.");
-
-    throw error;
+    throw new ApiRequestError(
+      res.status,
+      pickMessage(data, "Something went wrong."),
+    );
   }
 
   return data;
 }
 
-// 1. Register
-export function register(name, email, password) {
+export function register(
+  name: string,
+  email: string,
+  password: string,
+): Promise<unknown> {
   return request("/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -63,8 +78,7 @@ export function register(name, email, password) {
   });
 }
 
-// 2. Login
-export function login(email, password) {
+export function login(email: string, password: string): Promise<unknown> {
   return request("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -72,15 +86,16 @@ export function login(email, password) {
   });
 }
 
-// 3. Get logged-in user
-export function getMe(token) {
+export function getMe(token: string): Promise<unknown> {
   return request("/auth/me", {
     headers: authHeaders(token),
   });
 }
 
-// 4. Get expenses
-export function listExpenses(token, query = {}) {
+export function listExpenses(
+  token: string,
+  query: Record<string, string> = {},
+): Promise<unknown> {
   const params = new URLSearchParams(query).toString();
   const url = params ? `/expenses?${params}` : "/expenses";
 
@@ -89,8 +104,10 @@ export function listExpenses(token, query = {}) {
   });
 }
 
-// 5. Create expense
-export function createExpense(token, body) {
+export function createExpense(
+  token: string,
+  body: unknown,
+): Promise<unknown> {
   return request("/expenses", {
     method: "POST",
     headers: {
@@ -101,8 +118,11 @@ export function createExpense(token, body) {
   });
 }
 
-// 6. Update expense
-export function updateExpense(token, id, body) {
+export function updateExpense(
+  token: string,
+  id: string,
+  body: unknown,
+): Promise<unknown> {
   return request(`/expenses/${id}`, {
     method: "PATCH",
     headers: {
@@ -113,16 +133,14 @@ export function updateExpense(token, id, body) {
   });
 }
 
-// 7. Delete expense
-export function deleteExpense(token, id) {
+export function deleteExpense(token: string, id: string): Promise<unknown> {
   return request(`/expenses/${id}`, {
     method: "DELETE",
     headers: authHeaders(token),
   });
 }
 
-// 8. Get monthly summary
-export function getSummary(token, month) {
+export function getSummary(token: string, month: string): Promise<unknown> {
   const params = new URLSearchParams({ month });
 
   return request(`/expenses/summary?${params}`, {
@@ -130,8 +148,7 @@ export function getSummary(token, month) {
   });
 }
 
-// 9. Get monthly budgets
-export function getBudgets(token, month) {
+export function getBudgets(token: string, month: string): Promise<unknown> {
   const params = new URLSearchParams({ month });
 
   return request(`/budgets?${params}`, {
@@ -139,8 +156,7 @@ export function getBudgets(token, month) {
   });
 }
 
-// 10. Create a budget
-export function createBudget(token, body) {
+export function createBudget(token: string, body: unknown): Promise<unknown> {
   return request("/budgets", {
     method: "POST",
     headers: {
@@ -151,8 +167,11 @@ export function createBudget(token, body) {
   });
 }
 
-// 11. Update a budget
-export function updateBudget(token, id, body) {
+export function updateBudget(
+  token: string,
+  id: string,
+  body: unknown,
+): Promise<unknown> {
   return request(`/budgets/${id}`, {
     method: "PATCH",
     headers: {
@@ -163,8 +182,7 @@ export function updateBudget(token, id, body) {
   });
 }
 
-// 12. Delete a budget
-export function deleteBudget(token, id) {
+export function deleteBudget(token: string, id: string): Promise<unknown> {
   return request(`/budgets/${id}`, {
     method: "DELETE",
     headers: authHeaders(token),
