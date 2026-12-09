@@ -1,3 +1,4 @@
+
 import { describe, it, expect } from "vitest";
 import {
   shiftMonth,
@@ -95,6 +96,24 @@ describe("shiftMonthSafe", () => {
   it("stays at the upper and lower boundaries", () => {
     expect(shiftMonthSafe("2100-12", 1, "1900-01", "2100-12")).toBe("2100-12");
     expect(shiftMonthSafe("1900-01", -1, "1900-01", "2100-12")).toBe("1900-01");
+  });
+
+  it("supports custom bounds outside the default year range", () => {
+    expect(shiftMonthSafe("1850-01", 1, "1800-01", "2200-12")).toBe(
+      "1850-02",
+    );
+    expect(shiftMonthSafe("2150-12", -1, "1800-01", "2200-12")).toBe(
+      "2150-11",
+    );
+  });
+
+  it("respects both custom boundaries", () => {
+    expect(shiftMonthSafe("1800-01", -1, "1800-01", "2200-12")).toBe(
+      "1800-01",
+    );
+    expect(shiftMonthSafe("2200-12", 1, "1800-01", "2200-12")).toBe(
+      "2200-12",
+    );
   });
 
   it("rejects invalid months and non-integer steps", () => {
