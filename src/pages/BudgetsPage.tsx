@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { getBudgets, createBudget, updateBudget, deleteBudget } from "../api";
+import {
+  getBudgets,
+  createBudget,
+  updateBudget,
+  deleteBudget,
+} from "../api";
 
 import {
   getCurrentMonth,
@@ -16,19 +21,49 @@ import {
 import BudgetForm from "../components/BudgetForm";
 import BudgetList from "../components/BudgetList";
 import { handleApiError } from "../helpers/budgetApiError";
+import { parseBudget, parseList, type Budget } from "../helpers/parseBudget";
+import type { Category } from "../constants";
 
-export default function BudgetsPage({ token, onAuthError }) {
+type BudgetsPageProps = {
+  token: string;
+  onAuthError: () => void;
+};
+
+type BudgetFormValues = {
+  category: Category;
+  month: string;
+  limit: number;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function readBudgetsResponse(value: unknown): unknown {
+  if (!isRecord(value)) return null;
+
+  return value.budgets;
+}
+
+function readBudgetResponse(value: unknown): Budget | null {
+  if (!isRecord(value)) return null;
+
+  return parseBudget(value.budget);
+}
+
+export default function BudgetsPage({
+  token,
+  onAuthError,
+}: BudgetsPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // URL owns the selected month.
   const urlMonth = searchParams.get("month");
-
   const month = clampMonth(urlMonth, MIN_MONTH, MAX_MONTH) ?? getCurrentMonth();
 
   const { canPrev, canNext } = monthNavState(month, MIN_MONTH, MAX_MONTH);
 
-  const [budgets, setBudgets] = useState([]);
-  const [editingBudget, setEditingBudget] = useState(null);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -41,32 +76,34 @@ export default function BudgetsPage({ token, onAuthError }) {
         setError("");
 
         const data = await getBudgets(token, month);
-        setBudgets(data.budgets);
-      } catch (err) {
+        const rawBudgets = readBudgetsResponse(data);
+
+        setBudgets(parseList(rawBudgets, parseBudget));
+      } catch (err: unknown) {
         handleApiError(err, onAuthError, setError, "Unable to load budgets.");
       } finally {
         setLoading(false);
       }
     }
 
-    if (token) loadBudgets();
+    if (token) {
+      loadBudgets();
+    }
   }, [token, month, onAuthError]);
 
-  function handleMonthChange(step) {
+  function handleMonthChange(step: number) {
     const nextMonth = shiftMonthSafe(month, step, MIN_MONTH, MAX_MONTH);
 
     if (!nextMonth) return;
 
     setSearchParams((currentParams) => {
       const nextParams = new URLSearchParams(currentParams);
-
       nextParams.set("month", nextMonth);
-
       return nextParams;
     });
   }
 
-  function handleEdit(budget) {
+  function handleEdit(budget: Budget) {
     setEditingBudget(budget);
     setError("");
 
@@ -76,50 +113,58 @@ export default function BudgetsPage({ token, onAuthError }) {
     });
   }
 
-  async function handleDelete(id) {
+  async function handleDelete(id: string) {
     try {
       setDeleting(true);
       setError("");
 
       await deleteBudget(token, id);
 
-      setBudgets((current) => current.filter((b) => b.id !== id));
-    } catch (err) {
+      setBudgets((current) => current.filter((budget) => budget.id !== id));
+    } catch (err: unknown) {
       handleApiError(err, onAuthError, setError, "Unable to delete budget.");
     } finally {
       setDeleting(false);
     }
   }
 
-  async function handleSubmit(values) {
-    const isEditing = Boolean(editingBudget);
+  async function handleSubmit(values: BudgetFormValues) {
+    const budgetBeingEdited = editingBudget;
+    const isEditing = budgetBeingEdited !== null;
 
     try {
       setSubmitting(true);
       setError("");
 
       const data = isEditing
-        ? await updateBudget(token, editingBudget.id, values)
+        ? await updateBudget(token, budgetBeingEdited.id, values)
         : await createBudget(token, values);
+
+      const savedBudget = readBudgetResponse(data);
+
+      if (!savedBudget) {
+        setError("The server returned an invalid budget.");
+        return;
+      }
 
       if (values.month === month) {
         setBudgets((current) =>
           isEditing
-            ? current.map((b) => (b.id === editingBudget.id ? data.budget : b))
-            : [...current, data.budget],
+            ? current.map((budget) =>
+                budget.id === budgetBeingEdited.id ? savedBudget : budget,
+              )
+            : [...current, savedBudget],
         );
       } else {
         if (isEditing) {
           setBudgets((current) =>
-            current.filter((b) => b.id !== editingBudget.id),
+            current.filter((budget) => budget.id !== budgetBeingEdited.id),
           );
         }
 
         setSearchParams((currentParams) => {
           const nextParams = new URLSearchParams(currentParams);
-
           nextParams.set("month", values.month);
-
           return nextParams;
         });
       }
@@ -127,7 +172,7 @@ export default function BudgetsPage({ token, onAuthError }) {
       if (isEditing) {
         setEditingBudget(null);
       }
-    } catch (err) {
+    } catch (err: unknown) {
       handleApiError(
         err,
         onAuthError,
