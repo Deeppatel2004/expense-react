@@ -1,3 +1,4 @@
+import { isRecord } from "./helpers/guards";
 const BASE = import.meta.env.VITE_API_URL;
 
 function authHeaders(token: string): HeadersInit {
@@ -6,9 +7,6 @@ function authHeaders(token: string): HeadersInit {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";

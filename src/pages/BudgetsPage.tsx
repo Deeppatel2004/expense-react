@@ -1,3 +1,4 @@
+import { isRecord } from "../helpers/guards";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -34,10 +35,6 @@ type BudgetFormValues = {
   month: string;
   limit: number;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 function readBudgetsResponse(value: unknown): unknown {
   if (!isRecord(value)) return null;

@@ -1,3 +1,4 @@
+import { isRecord } from "./guards";
 import { CATEGORIES, type Category } from "../constants";
 
 export type Budget = {
@@ -10,10 +11,6 @@ export type Budget = {
   status: "over" | "warning" | "ok";
   left: number;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 export function parseBudget(value: unknown): Budget | null {
   if (!isRecord(value)) return null;

@@ -1,6 +1,5 @@
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
+import { isRecord } from "./guards";
 
 function isValidStatus(value: unknown): value is number {
   return (
