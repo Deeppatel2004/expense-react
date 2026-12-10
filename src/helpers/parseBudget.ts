@@ -1,3 +1,4 @@
+import { isRecord } from "./guards";
 import { CATEGORIES, type Category } from "../constants";
 
 export type Budget = {
@@ -11,10 +12,6 @@ export type Budget = {
   left: number;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 export function parseBudget(value: unknown): Budget | null {
   if (!isRecord(value)) return null;
 
@@ -23,9 +20,6 @@ export function parseBudget(value: unknown): Budget | null {
   const month = value.month;
   const limitValue = value.limit;
   const spent = value.spent;
-  const percent = value.percent;
-  const status = value.status;
-  const left = value.left;
 
   if (typeof idValue !== "string" || idValue.trim() === "") return null;
   if (!category) return null;
@@ -40,17 +34,19 @@ export function parseBudget(value: unknown): Budget | null {
         ? Number(limitValue)
         : NaN;
 
-  if (!Number.isFinite(limit) || limit < 0) return null;
+  if (!Number.isFinite(limit) || limit <= 0) return null;
+
   if (typeof spent !== "number" || !Number.isFinite(spent) || spent < 0) {
     return null;
   }
-  if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0) {
-    return null;
-  }
-  if (status !== "over" && status !== "warning" && status !== "ok") {
-    return null;
-  }
-  if (typeof left !== "number" || !Number.isFinite(left)) return null;
+
+  const ratio = spent / limit;
+
+  const percent = Math.round(ratio * 100);
+  const left = Number((limit - spent).toFixed(2));
+
+  const status =
+    ratio >= 1 ? "over" : ratio >= 0.75 ? "warning" : "ok";
 
   return {
     id: idValue,
