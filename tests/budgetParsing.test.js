@@ -1,3 +1,4 @@
+
 import { describe, it, expect } from "vitest";
 import { parseBudget, parseList } from "../src/helpers/parseBudget";
 import { errorMessage, errorStatus } from "../src/helpers/budgetApiError";
@@ -16,6 +17,30 @@ const validBudget = {
 describe("parseBudget", () => {
   it("accepts a valid budget record", () => {
     expect(parseBudget(validBudget)).toEqual(validBudget);
+  });
+
+  it("keeps a budget whose percent is missing", () => {
+    const { percent, ...budget } = validBudget;
+
+    expect(parseBudget(budget)?.percent).toBe(50);
+  });
+
+  it("derives left when it is missing", () => {
+    const { left, ...budget } = validBudget;
+
+    expect(parseBudget(budget)?.left).toBe(2500);
+  });
+
+  it("derives status when it is missing", () => {
+    const { status, ...budget } = validBudget;
+
+    expect(parseBudget({ ...budget, spent: 4000 })?.status).toBe("warning");
+  });
+
+  it("derives status when API sends an unknown status", () => {
+    expect(parseBudget({ ...validBudget, status: "critical" })?.status).toBe(
+      "ok",
+    );
   });
 
   it("accepts _id when id is missing", () => {
