@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -15,28 +16,49 @@ import {
   searchExpenses,
 } from "../helpers";
 
-import { CATEGORIES } from "../constants";
+import { CATEGORIES, type Category } from "../constants";
 import { readFilters } from "../helpers/expenseFilters";
+import { parseExpense, type Expense } from "../helpers/parseExpense";
+import { parseList } from "../helpers/parseBudget";
+import { isRecord } from "../helpers/guards";
+import { errorStatus, handleApiError } from "../helpers/budgetApiError";
+
 import ExpenseForm from "../components/ExpenseForm";
 import ExpenseSummary from "../components/ExpenseSummary";
 import ExpenseFilters from "../components/ExpenseFilters";
 import DeleteConfirmation from "../components/DeleteConfirmation";
 
-function getExpenseId(expense) {
-  return expense._id || expense.id;
+type ExpensesPageProps = {
+  token: string;
+  onAuthError: () => void;
+};
+
+type ExpenseFormData = {
+  title: string;
+  amount: number;
+  category: Category;
+  date: string;
+  notes: string;
+};
+
+function getExpenseId(expense: Expense): string {
+  return expense.id;
 }
 
-export default function ExpensesPage({ token, onAuthError }) {
+export default function ExpensesPage({
+  token,
+  onAuthError,
+}: ExpensesPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Search and category are owned by the URL.
   const { q: search, category } = readFilters(searchParams);
 
-  const [expenses, setExpenses] = useState([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [editingExpense, setEditingExpense] = useState(null);
-  const [deletingExpense, setDeletingExpense] = useState(null);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Other filters remain in component state.
@@ -49,7 +71,7 @@ export default function ExpensesPage({ token, onAuthError }) {
   const [refreshSummary, setRefreshSummary] = useState(0);
 
   // Update search in URL without creating history for every character.
-  function handleSearchChange(value) {
+  function handleSearchChange(value: string) {
     setSearchParams(
       (currentParams) => {
         const nextParams = new URLSearchParams(currentParams);
@@ -67,11 +89,11 @@ export default function ExpensesPage({ token, onAuthError }) {
   }
 
   // Update category in URL.
-  function handleCategoryChange(value) {
+  function handleCategoryChange(value: string) {
     setSearchParams((currentParams) => {
       const nextParams = new URLSearchParams(currentParams);
 
-      if (CATEGORIES.includes(value)) {
+      if (CATEGORIES.some((item) => item === value)) {
         nextParams.set("category", value);
       } else {
         nextParams.delete("category");
@@ -81,7 +103,7 @@ export default function ExpensesPage({ token, onAuthError }) {
     });
   }
 
-  // Load expenses from API.
+  // Load and validate expenses from API.
   const loadExpenses = useCallback(async () => {
     try {
       setLoading(true);
@@ -89,14 +111,20 @@ export default function ExpensesPage({ token, onAuthError }) {
 
       const data = await listExpenses(token);
 
-      setExpenses(data.expenses);
-    } catch (err) {
-      if (err.status === 401) {
-        onAuthError();
+      if (!isRecord(data)) {
+        setExpenses([]);
+        setError("Invalid expenses response.");
         return;
       }
 
-      setError(err.apiMessage || "Something went wrong.");
+      setExpenses(parseList(data.expenses, parseExpense));
+    } catch (err: unknown) {
+      handleApiError(
+        err,
+        onAuthError,
+        setError,
+        "Something went wrong.",
+      );
     } finally {
       setLoading(false);
     }
@@ -108,14 +136,14 @@ export default function ExpensesPage({ token, onAuthError }) {
   }, [loadExpenses]);
 
   // Add expense.
-  async function handleAdd(expense) {
+  async function handleAdd(expense: ExpenseFormData) {
     try {
       await createExpense(token, expense);
       await loadExpenses();
 
       setRefreshSummary((prev) => prev + 1);
-    } catch (err) {
-      if (err.status === 401) {
+    } catch (err: unknown) {
+      if (errorStatus(err) === 401) {
         onAuthError();
         return;
       }
@@ -125,13 +153,15 @@ export default function ExpensesPage({ token, onAuthError }) {
   }
 
   // Select expense for editing.
-  function handleEdit(expense) {
+  function handleEdit(expense: Expense) {
     setEditingExpense(expense);
     setError("");
   }
 
   // Update expense.
-  async function handleUpdate(updatedData) {
+  async function handleUpdate(updatedData: ExpenseFormData) {
+    if (!editingExpense) return;
+
     try {
       const id = getExpenseId(editingExpense);
 
@@ -141,8 +171,8 @@ export default function ExpensesPage({ token, onAuthError }) {
       await loadExpenses();
 
       setRefreshSummary((prev) => prev + 1);
-    } catch (err) {
-      if (err.status === 401) {
+    } catch (err: unknown) {
+      if (errorStatus(err) === 401) {
         onAuthError();
         return;
       }
@@ -179,13 +209,13 @@ export default function ExpensesPage({ token, onAuthError }) {
 
       setDeletingExpense(null);
       setRefreshSummary((prev) => prev + 1);
-    } catch (err) {
-      if (err.status === 401) {
-        onAuthError();
-        return;
-      }
-
-      setError(err.apiMessage || "Something went wrong.");
+    } catch (err: unknown) {
+      handleApiError(
+        err,
+        onAuthError,
+        setError,
+        "Something went wrong.",
+      );
     } finally {
       setDeleting(false);
     }
@@ -196,7 +226,6 @@ export default function ExpensesPage({ token, onAuthError }) {
     const expenseMonth = String(expense.date).slice(0, 7);
 
     const matchesCategory = !category || expense.category === category;
-
     const matchesMonth = !month || expenseMonth === month;
 
     return matchesCategory && matchesMonth;
@@ -213,7 +242,6 @@ export default function ExpensesPage({ token, onAuthError }) {
     const expenseDate = String(expense.date).slice(0, 10);
 
     const matchesStartDate = !startDate || expenseDate >= startDate;
-
     const matchesEndDate = !endDate || expenseDate <= endDate;
 
     return matchesStartDate && matchesEndDate;
@@ -224,7 +252,7 @@ export default function ExpensesPage({ token, onAuthError }) {
 
   // Calculate filtered total.
   const total = filteredExpenses.reduce(
-    (sum, expense) => sum + Number(expense.amount),
+    (sum, expense) => sum + expense.amount,
     0,
   );
 
@@ -318,11 +346,15 @@ export default function ExpensesPage({ token, onAuthError }) {
 
         {/* Loading */}
         {loading && (
-          <p className="py-8 text-center text-slate-500">Loading expenses...</p>
+          <p className="py-8 text-center text-slate-500">
+            Loading expenses...
+          </p>
         )}
 
         {/* Error */}
-        {error && <p className="py-8 text-center text-red-600">{error}</p>}
+        {error && (
+          <p className="py-8 text-center text-red-600">{error}</p>
+        )}
 
         {/* No Expenses Yet */}
         {!loading && !error && expenses.length === 0 && (
