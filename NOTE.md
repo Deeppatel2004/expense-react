@@ -1,4 +1,4 @@
-﻿# Category Management Note
+# Category Management Note
 
 ## Source of Truth
 
